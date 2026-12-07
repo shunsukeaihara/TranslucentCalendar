@@ -40,6 +40,13 @@ final class Settings: ObservableObject {
         didSet { defaults.set(Array(hiddenCalendarIDs), forKey: "hiddenCalendarIDs") }
     }
 
+    /// true のとき、タイトル部分だけを残して箱を畳んでいる
+    @Published var collapsed: Bool { didSet { defaults.set(collapsed, forKey: "collapsed") } }
+    /// 畳む前の箱の高さ。開くときにこの高さへ戻す
+    var expandedHeight: Double {
+        get { defaults.double(forKey: "expandedHeight") }
+        set { defaults.set(newValue, forKey: "expandedHeight") }
+    }
     /// アプリ内だけに保存するリマインダー
     @Published var reminders: [Reminder] {
         didSet { defaults.set(try? JSONEncoder().encode(reminders), forKey: "reminders") }
@@ -54,6 +61,7 @@ final class Settings: ObservableObject {
             "alwaysOnTop": true,
             "locked": false,
             "alertMode": AlertMode.meetings.rawValue,
+            "expandedHeight": 440.0,
         ])
         opacity = defaults.double(forKey: "opacity")
         windowOpacity = defaults.double(forKey: "windowOpacity")
@@ -64,6 +72,7 @@ final class Settings: ObservableObject {
         alertMode = AlertMode(rawValue: defaults.string(forKey: "alertMode") ?? "") ?? .meetings
         alertOverrides = (defaults.dictionary(forKey: "alertOverrides") as? [String: Bool]) ?? [:]
         hiddenCalendarIDs = Set(defaults.stringArray(forKey: "hiddenCalendarIDs") ?? [])
+        collapsed = defaults.bool(forKey: "collapsed")
         reminders = defaults.data(forKey: "reminders")
             .flatMap { try? JSONDecoder().decode([Reminder].self, from: $0) } ?? []
     }

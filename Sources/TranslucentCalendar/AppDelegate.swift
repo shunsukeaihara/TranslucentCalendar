@@ -36,11 +36,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self?.panel.alphaValue = alpha
             }
             .store(in: &cancellables)
-        // 通知や入力が始まったら、すり抜けをやめて操作できる状態に戻す
+        // 通知や入力が始まったら、すり抜けをやめて操作できる状態に戻す。畳んでいれば開く
         Publishers.CombineLatest(store.$activeAlerts, store.$reminderDraft)
             .sink { [weak self] alerts, draft in
-                if !alerts.isEmpty || draft != nil { self?.panel.endPassThrough() }
+                guard let self, !alerts.isEmpty || draft != nil else { return }
+                self.panel.endPassThrough()
+                if self.settings.collapsed { self.settings.collapsed = false }
             }
+            .store(in: &cancellables)
+        Publishers.CombineLatest(settings.$collapsed, settings.$fontScale)
+            .sink { [weak self] collapsed, scale in self?.applyCollapsed(collapsed, scale: scale) }
             .store(in: &cancellables)
         store.$activeAlerts
             .map { $0.values.max() }
@@ -68,6 +73,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.start()
         panel.orderFrontRegardless()
 
+    }
+
+    // MARK: - 畳む
+
+    /// タイトル部分だけを残して箱を畳む／元の高さに開く。上端の位置は動かさない
+    private func applyCollapsed(_ collapsed: Bool, scale: Double) {
+        var frame = panel.frame
+        let height: CGFloat
+        if collapsed {
+            // タイトル部分（日付の行と上下の余白）の高さ
+            height = (20 + 22 * scale).rounded(.up)
+            if frame.height > height + 1 { settings.expandedHeight = frame.height }
+            // 畳んでいる間は、幅だけリサイズできるようにする
+            panel.minSize = NSSize(width: 180, height: height)
+            panel.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: height)
+        } else {
+            panel.minSize = NSSize(width: 180, height: 120)
+            panel.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+            // 開いたままなら、文字サイズが変わっても今の高さを保つ
+            let wasCollapsed = frame.height < 120
+            height = wasCollapsed ? max(settings.expandedHeight, 120) : frame.height
+        }
+        guard height != frame.height else { return }
+        frame.origin.y = frame.maxY - height
+        frame.size.height = height
+        panel.setFrame(frame, display: true)
     }
 
     // MARK: - 開始の通知

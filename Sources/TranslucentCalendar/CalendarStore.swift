@@ -157,6 +157,15 @@ final class CalendarStore: ObservableObject {
         updateFocus()
     }
 
+    /// 会議を開く。参加したのだから、この予定の通知は以降の段階も含めてもう出さない
+    /// （1分前に参加ボタンで止めたのに、開始時刻にもう一度揺れることがないようにする）
+    func join(_ event: EventItem, link: MeetingLink) {
+        NSWorkspace.shared.open(link.url)
+        firedBefore.insert(event.id)
+        firedStart.insert(event.id)
+        stopAlerts()
+    }
+
     /// 設定（対象の3択）だけで決まる、この予定の通知の既定値
     private func defaultAlert(for event: EventItem) -> Bool {
         switch settings.alertMode {

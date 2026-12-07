@@ -10,10 +10,13 @@ struct EventListView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            if let draft = store.reminderDraft {
-                ReminderInputView(draft: draft, scale: scale)
+            // 畳んでいる間はタイトル部分だけを見せる
+            if !settings.collapsed {
+                if let draft = store.reminderDraft {
+                    ReminderInputView(draft: draft, scale: scale)
+                }
+                content
             }
-            content
         }
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.6), radius: 1.5, y: 0.5)
@@ -279,8 +282,7 @@ private struct EventRow: View {
             // 畳んだままでもワンクリックで会議に入れるようにする
             if !isExpanded, let link = event.meetingLinks.first {
                 Button {
-                    NSWorkspace.shared.open(link.url)
-                    store.stopAlerts()
+                    store.join(event, link: link)
                 } label: {
                     Image(systemName: "video.fill")
                         .font(.system(size: 11 * scale))
@@ -308,8 +310,7 @@ private struct EventRow: View {
 
             ForEach(event.meetingLinks) { link in
                 Button {
-                    NSWorkspace.shared.open(link.url)
-                    store.stopAlerts()
+                    store.join(event, link: link)
                 } label: {
                     Label("\(link.service) に参加", systemImage: "video.fill")
                         .font(.system(size: 12 * scale, weight: .semibold))
@@ -623,7 +624,12 @@ private struct ReminderTextField: NSViewRepresentable {
 private struct WindowDragHandle: NSViewRepresentable {
     final class HandleView: NSView {
         override func mouseDown(with event: NSEvent) {
-            window?.performDrag(with: event)
+            // ダブルクリックで箱を畳む／開く。それ以外はウィンドウの移動
+            if event.clickCount == 2 {
+                Settings.shared.collapsed.toggle()
+            } else {
+                window?.performDrag(with: event)
+            }
         }
     }
 
